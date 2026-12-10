@@ -592,7 +592,11 @@ class ScipyFit(_BaseFit):
             if self.method == "slsqp":
                 constraints = [{"fun": self.const_norm, "type": "eq", "args": args}]
             elif self.method == "trust-constr":
-                constraints = [NonlinearConstraint(self.const_norm, 0.0, 0.0, jac="3-point")]
+                constraints = [
+                    NonlinearConstraint(
+                        lambda x: self.const_norm(x, *args), 0.0, 0.0, jac="3-point"
+                    )
+                ]
         # set optimization options
         if self.method == "slsqp":
             options = {"ftol": tol, "maxiter": maxiter, "disp": disp}
