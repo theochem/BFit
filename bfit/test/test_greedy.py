@@ -60,6 +60,44 @@ def test_check_redundancies():
     npt.assert_array_equal(true_answer[1], np.array([3.0012, 2, 1]))
 
 
+def test_remove_redundancies_overlapping_chains():
+    r"""Test remove_redundancies preserves total coefficient sum for overlapping chains."""
+    # Chain where |e0 - e1| < eps and |e1 - e2| < eps, but |e0 - e2| >= eps.
+    c = np.array([10., 20., 30.])
+    exps = np.array([3.0, 2.5, 2.0])
+    c_orig = c.copy()
+    exps_orig = exps.copy()
+    new_c, new_exps = remove_redundancies(c, exps, eps=0.6)
+    npt.assert_allclose(new_c, np.array([30., 30.]))
+    npt.assert_allclose(new_exps, np.array([3.0, 2.0]))
+    npt.assert_allclose(np.sum(new_c), np.sum(c_orig))
+    npt.assert_array_equal(c, c_orig)
+    npt.assert_array_equal(exps, exps_orig)
+
+    # Longer chain of four exponents.
+    c4 = np.array([1., 2., 3., 4.])
+    e4 = np.array([3.0, 2.6, 2.2, 1.8])
+    new_c4, new_e4 = remove_redundancies(c4, e4, eps=0.5)
+    npt.assert_allclose(new_c4, np.array([3., 7.]))
+    npt.assert_allclose(new_e4, np.array([3.0, 2.2]))
+    npt.assert_allclose(np.sum(new_c4), np.sum(c4))
+
+    # Fully overlapping triple should merge into one entry without double counting.
+    c3 = np.array([5., 6., 7.])
+    e3 = np.array([3.0, 2.8, 2.6])
+    new_c3, new_e3 = remove_redundancies(c3, e3, eps=0.5)
+    npt.assert_allclose(new_c3, np.array([18.]))
+    npt.assert_allclose(new_e3, np.array([3.0]))
+
+    # Non-adjacent overlapping pairs interleaved with another cluster.
+    c_mix = np.array([1., 2., 3., 4., 5.])
+    e_mix = np.array([3.0, 1.0, 2.5, 2.0, 1.2])
+    new_cm, new_em = remove_redundancies(c_mix, e_mix, eps=0.6)
+    npt.assert_allclose(new_cm, np.array([4., 7., 4.]))
+    npt.assert_allclose(new_em, np.array([3.0, 1.0, 2.0]))
+    npt.assert_allclose(np.sum(new_cm), np.sum(c_mix))
+
+
 def test_get_next_possible_coeffs_and_exps():
     r"""Testing 'bfit.greedy.greedy_utils.get_next_choices'."""
     c = np.array([1., 2.])

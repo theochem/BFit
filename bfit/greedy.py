@@ -65,15 +65,19 @@ def remove_redundancies(coeffs, fparams, eps=1e-3):
 
     # Indexes where they're the same.
     indexes_same = []
+    grouped = set()
     for i, alpha in enumerate(fparams):
+        if i in grouped:
+            continue
         similar_indexes = []
         for j in range(i + 1, len(fparams)):
-            if j not in similar_indexes:
-                if np.abs(alpha - fparams[j]) < eps:
-                    if i not in similar_indexes:
-                        similar_indexes.append(i)
-                    similar_indexes.append(j)
-        if len(similar_indexes) != 0:
+            if j not in grouped and np.abs(alpha - fparams[j]) < eps:
+                if not similar_indexes:
+                    similar_indexes.append(i)
+                    grouped.add(i)
+                similar_indexes.append(j)
+                grouped.add(j)
+        if similar_indexes:
             indexes_same.append(similar_indexes)
 
     # Add the coefficients together and add/group them, if need be
@@ -81,7 +85,7 @@ def remove_redundancies(coeffs, fparams, eps=1e-3):
         for i in range(1, len(group_similar_items)):
             new_coeffs[group_similar_items[0]] += coeffs[group_similar_items[i]]
 
-    if len(indexes_same) != 0:
+    if indexes_same:
         indices = [y for x in indexes_same for y in x[1:]]
         new_exps = np.delete(new_exps, indices)
         new_coeffs = np.delete(new_coeffs, indices)
