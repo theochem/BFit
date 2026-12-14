@@ -336,7 +336,8 @@ class CubicGrid:
             _, v = np.linalg.eigh(itensor)
             # Project the coordinates of atoms centered at the center of mass to the eigenvectors
             new_coordinates = np.dot((atcoords - com), v)
-            axes = spacing * v
+            # the eigenvectors are the columns of v, the axes of the grid are the rows
+            axes = spacing * v.T
         else:
             # Just use the original coordinates
             new_coordinates = atcoords
@@ -349,11 +350,14 @@ class CubicGrid:
         # Compute the required number of points along x, y, and z axis
         shape = (max_coordinate - min_coordinate + 2.0 * extension) / spacing
         # Add one to include the upper-bound as well.
-        shape = np.ceil(shape)
+        shape = np.ceil(shape) + 1
         shape = np.array(shape, int)
-        # Compute origin by taking the center of mass then subtracting the half of the number
-        #    of points in the direction of the axes.
-        origin = com - np.dot((0.5 * shape), axes)
+        # The grid is centered on the box around the atoms, so that every atom is at least
+        #    `extension` away from each face. The center of mass is not the middle of that box.
+        center = 0.5 * (max_coordinate + min_coordinate)
+        if rotate:
+            center = com + np.dot(v, center)
+        origin = center - np.dot(0.5 * (shape - 1), axes)
         return cls(origin, axes, shape)
 
     def _calculate_volume(self, shape):

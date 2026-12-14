@@ -24,6 +24,7 @@ r"""Test bfit.grid module."""
 
 import numpy as np
 from numpy.testing import assert_almost_equal, assert_raises
+import pytest
 
 from bfit.grid import _BaseRadialGrid, ClenshawRadialGrid, CubicGrid, UniformRadialGrid
 
@@ -351,3 +352,20 @@ def test_integration_cubic_gaussian_shifted():
     value = (0.5 / np.pi)**1.5 * np.exp(-0.5 * dist**2) + 3.62 * dist**2 * np.exp(-0.85 * dist**2)
     value = grid.integrate(value)
     assert_almost_equal(value, 1.0 + 3.62 * 1.5 * (np.pi**1.5 / 0.85**2.5), decimal=6)
+
+
+@pytest.mark.parametrize("rotate", [False, True])
+def test_cubic_grid_from_molecule_covers_every_atom(rotate):
+    r"""Test every atom is at least `extension` away from the faces of the grid."""
+    atcorenums = np.array([1.0, 3.0, 53.0])
+    atcoords = np.array([[0.0, 0.0, 0.0], [2.0, 1.0, 0.5], [8.0, 3.0, 2.0]])
+    spacing, extension = 0.5, 2.0
+    grid = CubicGrid.from_molecule(atcorenums, atcoords, spacing, extension, rotate)
+    # coordinates of the grid points and the atoms in steps along the axes of the grid
+    to_steps = np.linalg.inv(grid.axes)
+    steps = np.dot(grid.points - grid.points[0], to_steps)
+    atoms = np.dot(atcoords - grid.points[0], to_steps)
+    margin_low = (atoms - steps.min(axis=0)) * spacing
+    margin_high = (steps.max(axis=0) - atoms) * spacing
+    assert np.all(margin_low >= extension - 1.0e-8)
+    assert np.all(margin_high >= extension - 1.0e-8)
