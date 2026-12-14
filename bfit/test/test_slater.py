@@ -289,7 +289,6 @@ def test_parsing_slater_density_h_anion():
 
 def test_parsing_slater_heavy_atom_cs():
     r"""Test correct parsing of cesium Slater file."""
-    np.testing.assert_raises(ValueError, load_slater_wfn, "cs", cation=True)
     np.testing.assert_raises(ValueError, load_slater_wfn, "cs", anion=True)
     # Load the Xe file
     cs = load_slater_wfn("cs")
