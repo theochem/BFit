@@ -431,3 +431,20 @@ def test_raises():
     )
     c = SlaterAtoms("c")
     assert_raises(ValueError, c.atomic_density, np.array([[1.]]), "not total")
+
+
+def test_core_and_valence_density_use_highest_occupied_orbital():
+    r"""Test potassium, where the 4S orbital (not the last one, 3P) is the highest occupied."""
+    k = SlaterAtoms("k")
+    grid = np.arange(0.01, 5.0, 0.1)
+    energy = k.orbitals_energy.ravel()
+    occupations = k.orbitals_occupation.ravel()
+    orbitals = k.phi_matrix(grid)**2.0 / (4.0 * np.pi)
+    weights = np.exp(-(energy - energy.max())**2.0)
+    assert k.orbitals[np.argmax(energy)] == "4S"
+    assert_almost_equal(
+        k.atomic_density(grid, mode="valence"), orbitals.dot(occupations * weights), decimal=8
+    )
+    assert_almost_equal(
+        k.atomic_density(grid, mode="core"), orbitals.dot(occupations * (1.0 - weights)), decimal=8
+    )
