@@ -59,7 +59,8 @@ def load_slater_wfn(element, anion=False, cation=False):
                     "rh", "ru", "s", "sb", "sc", "se", "si", "sn", "sr", "tc", "te", "ti",
                     "v", "xe", "y", "zn", "zr"]
 
-    is_heavy_element = element.lower() in heavy_atoms
+    # The cation files, including the one of cesium, are written like those of light atoms.
+    is_heavy_element = element.lower() in heavy_atoms and not cation
     if anion:
         if element.lower() in anion_atoms:
             file_path = f"/data/anion/{element.lower()}.an"

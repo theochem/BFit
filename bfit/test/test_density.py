@@ -351,8 +351,7 @@ def test_atomic_density_c_anion_cation():
 
 def test_atomic_density_heavy_cs():
     r"""Test integration of atomic density of carbon anion and cation."""
-    # These files don't exist.
-    assert_raises(ValueError, SlaterAtoms, "cs", cation=True)
+    # The anion file does not exist.
     assert_raises(ValueError, SlaterAtoms, "cs", anion=True)
 
     cs = SlaterAtoms("cs")
@@ -431,3 +430,12 @@ def test_raises():
     )
     c = SlaterAtoms("c")
     assert_raises(ValueError, c.atomic_density, np.array([[1.]]), "not total")
+
+
+def test_cesium_cation():
+    r"""Test the cesium cation, whose file is written like those of light atoms."""
+    cs = SlaterAtoms("cs", cation=True)
+    assert_almost_equal(cs.energy, -7553.810323574, decimal=8)
+    assert_almost_equal(cs.kinetic_energy, 7553.810329869, decimal=8)
+    assert_equal(cs.orbitals_occupation.sum(), 54)
+    assert cs.orbitals[:2] == ["1S", "2S"]
