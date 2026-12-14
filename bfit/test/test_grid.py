@@ -23,8 +23,8 @@
 r"""Test bfit.grid module."""
 
 import numpy as np
-from numpy.testing import assert_almost_equal, assert_raises
 import pytest
+from numpy.testing import assert_almost_equal, assert_raises
 
 from bfit.grid import _BaseRadialGrid, ClenshawRadialGrid, CubicGrid, UniformRadialGrid
 
