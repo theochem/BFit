@@ -823,3 +823,36 @@ def test_ls_fit_normalized_1d_molecular_dens_unnormalized_1s_1p_gaussian():
     assert_almost_equal([0., expected_cs[1]], result["coeffs"], decimal=6)
     assert_almost_equal(es0, result["exps"], decimal=6)
     assert_almost_equal(0., result["fun"], decimal=8)
+
+
+def test_kl_fit_trust_constr_with_fixed_params():
+    r"""Test ScipyFit with trust-constr when only coefficients or only exponents are optimized."""
+    grid = UniformRadialGrid(150, 0.0, 15.0)
+    dens = 1.57 * np.exp(-0.51 * grid.points**2.)
+    model = AtomicGaussianDensity(grid.points, num_s=1, num_p=0, normalize=True)
+    kl = ScipyFit(grid, dens, model, measure=KLDivergence(), method="trust-constr", spherical=True)
+    expected_cs = np.array([1.57 / (0.51 / np.pi)**1.5])
+    expected_es = np.array([0.51])
+
+    # Optimize only coefficients (fixed exponents) with normalization constraint.
+    res_c = kl.run(np.array([0.5]), expected_es, opt_coeffs=True, opt_expons=False, tol=1e-10)
+    assert res_c["success"]
+    assert_almost_equal(res_c["coeffs"], expected_cs, decimal=5)
+    assert_almost_equal(res_c["exps"], expected_es, decimal=8)
+    assert_almost_equal(res_c["fun"], 0., decimal=6)
+
+    # Optimize only exponents (fixed coefficients) with normalization constraint.
+    dens_unnorm = 2.06 * (0.88 / np.pi)**1.5 * np.exp(-0.88 * grid.points**2.)
+    model_unnorm = AtomicGaussianDensity(grid.points, num_s=1, num_p=0, normalize=False)
+    kl_unnorm = ScipyFit(
+        grid, dens_unnorm, model_unnorm, measure=KLDivergence(), method="trust-constr", spherical=True
+    )
+    expected_cs_unnorm = np.array([2.06 * (0.88 / np.pi)**1.5])
+    expected_es_unnorm = np.array([0.88])
+    res_e = kl_unnorm.run(
+        expected_cs_unnorm, np.array([0.3]), opt_coeffs=False, opt_expons=True, tol=1e-10
+    )
+    assert res_e["success"]
+    assert_almost_equal(res_e["coeffs"], expected_cs_unnorm, decimal=8)
+    assert_almost_equal(res_e["exps"], expected_es_unnorm, decimal=5)
+    assert_almost_equal(res_e["fun"], 0., decimal=6)
