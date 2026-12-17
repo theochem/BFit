@@ -218,11 +218,11 @@ class KLDivergence(Measure):
         ratio = density / np.ma.masked_less_equal(model, self.mask_value)
         ratio = np.ma.filled(ratio, fill_value=1.0)
 
-        # compute KL divergence
-        # Add ignoring division by zero and multiplying by np.nan
-        with np.errstate(divide='ignore', invalid="ignore"):
-            value = density * np.log(ratio)
-        # compute derivative
+        # compute KL divergence (0 * log(0 / model) = 0 by continuity)
+        value = np.zeros_like(density, dtype=float)
+        pos = density > 0.0
+        value[pos] = density[pos] * np.log(ratio[pos])
+
         if deriv:
             return value, -ratio
         return value
@@ -339,11 +339,18 @@ class TsallisDivergence(Measure):
         if not isinstance(deriv, bool):
             raise TypeError(f"Deriv {type(deriv)} should be Boolean type.")
 
-        # compute ratio & replace masked values by 1.0
+        # compute ratio & replace masked values by 0.0
         ratio = density / np.ma.masked_less_equal(model, self.mask_value)
         ratio = np.ma.filled(ratio, fill_value=0.0)
-        value = density * (np.power(ratio, self.alpha - 1.0) - 1.0)
-        integrand = value / (self.alpha - 1.0)
+        integrand = np.zeros_like(density, dtype=float)
+        pos = (density > 0.0) & (model > self.mask_value)
+        integrand[pos] = (
+            density[pos]
+            * (np.power(ratio[pos], self.alpha - 1.0) - 1.0)
+            / (self.alpha - 1.0)
+        )
         if deriv:
-            return integrand, -np.power(ratio, self.alpha)
+            d_integrand = np.zeros_like(density, dtype=float)
+            d_integrand[pos] = -np.power(ratio[pos], self.alpha)
+            return integrand, d_integrand
         return integrand

@@ -25,7 +25,10 @@ r"""Test bfit.measure module."""
 import numpy as np
 from numpy.testing import assert_almost_equal, assert_raises
 
+from bfit.fit import ScipyFit
+from bfit.grid import UniformRadialGrid
 from bfit.measure import KLDivergence, SquaredDifference, TsallisDivergence
+from bfit.model import AtomicGaussianDensity
 
 
 def test_raises_kl():
@@ -211,3 +214,39 @@ def test_evaluating_tsallis_derivative_against_kullback_leibler():
     _, deriv_tsallis = measure.evaluate(dens, model, deriv=True)
     _, deriv_kl = measure_kl.evaluate(dens, model, deriv=True)
     assert_almost_equal(deriv_tsallis, deriv_kl, decimal=1)
+
+
+def test_kl_and_tsallis_zero_density():
+    r"""Test KLDivergence and TsallisDivergence do not return NaN when density is zero."""
+    dens = np.array([1.0, 0.0, 0.5, 0.2])
+    model = np.array([0.8, 0.2, 0.5, 1e-15])
+
+    kl = KLDivergence(mask_value=1e-12)
+    kl_val, kl_deriv = kl.evaluate(dens, model, deriv=True)
+    assert np.all(np.isfinite(kl_val))
+    assert np.all(np.isfinite(kl_deriv))
+    assert_almost_equal(kl_val, np.array([np.log(1.0 / 0.8), 0.0, 0.0, 0.0]), decimal=12)
+    assert_almost_equal(kl_deriv, np.array([-1.25, 0.0, -1.0, -1.0]), decimal=12)
+
+    for alpha in (0.5, 1.5):
+        ts = TsallisDivergence(alpha=alpha, mask_value=1e-12)
+        ts_val, ts_deriv = ts.evaluate(dens, model, deriv=True)
+        assert np.all(np.isfinite(ts_val))
+        assert np.all(np.isfinite(ts_deriv))
+        assert_almost_equal(ts_val[1], 0.0, decimal=12)
+        assert_almost_equal(ts_deriv[1], 0.0, decimal=12)
+        assert_almost_equal(ts_val[3], 0.0, decimal=12)
+        assert_almost_equal(ts_deriv[3], 0.0, decimal=12)
+
+
+def test_kl_fit_with_zero_tail_density():
+    r"""Test ScipyFit with KLDivergence succeeds when density underflows to zero at large r."""
+    grid = UniformRadialGrid(200, 0.0, 40.0)
+    dens = 1.57 * np.exp(-0.51 * grid.points**2.)
+    assert np.any(dens == 0.0)
+    model = AtomicGaussianDensity(grid.points, num_s=1, num_p=0, normalize=True)
+    kl = ScipyFit(grid, dens, model, measure=KLDivergence(), method="slsqp", spherical=True)
+    res = kl.run(np.array([1.0]), np.array([0.005]), opt_coeffs=True, opt_expons=True)
+    assert res["success"]
+    assert_almost_equal(res["coeffs"], np.array([1.57 / (0.51 / np.pi)**1.5]), decimal=5)
+    assert_almost_equal(res["exps"], np.array([0.51]), decimal=5)
